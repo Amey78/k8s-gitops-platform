@@ -18,7 +18,11 @@ const server = http.createServer((req, res) => {
         });
 
         return res.end(
+            `# HELP http_requests_total Total HTTP requests handled.\n` +
+            `# TYPE http_requests_total counter\n` +
             `http_requests_total ${requestCount}\n` +
+            `# HELP http_errors_total Total HTTP error responses handled.\n` +
+            `# TYPE http_errors_total counter\n` +
             `http_errors_total ${errorCount}\n`
         );
     }

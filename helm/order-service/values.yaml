@@ -18,3 +18,15 @@ resources:
   limits:
     cpu: 250m
     memory: 128Mi
+
+config:
+  environment: local
+  logLevel: info
+
+secret:
+  enabled: true
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""

@@ -25,3 +25,15 @@ autoscaling:
   maxReplicas: 8
   targetCPUUtilizationPercentage: 70
   targetMemoryUtilizationPercentage: 80
+
+config:
+  environment: local
+  logLevel: info
+
+secret:
+  enabled: true
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
