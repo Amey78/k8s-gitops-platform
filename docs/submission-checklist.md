@@ -10,7 +10,7 @@
 - [x] ArgoCD project, six Applications and Root Application manifests.
 - [x] Architecture, GitOps, Ansible, Terraform, deployment and monitoring guides.
 - [x] Troubleshooting, viva notes, demo script and this checklist.
-- [ ] Review and merge the `security-hardening` branches for empty-by-default chart Secrets, least-privilege workload Roles and AppProject allowlists. They are intentionally not merged to `main` because a remote ArgoCD sync path cannot be ruled out from this local environment.
+- [ ] Review and merge the [platform security branch](https://github.com/Amey78/k8s-gitops-platform/tree/security-hardening) and [GitOps security branch](https://github.com/Amey78/k8s-gitops-config/tree/security-hardening) for empty-by-default chart Secrets, least-privilege workload Roles and AppProject allowlists. They are intentionally not merged to `main` because a remote ArgoCD sync path cannot be ruled out from this local environment.
 
 ## GitHub repositories
 

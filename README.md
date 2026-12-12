@@ -25,9 +25,9 @@ Services use Node.js built-in HTTP modules, in-memory sample records, and counte
 
 User Service has an HPA targeting CPU and memory, with 2 minimum and 8 maximum replicas. A cluster needs working Metrics Server metrics for HPA to calculate utilization. Ingress resources are disabled by default; enabling them requires an Ingress controller and a host value.
 
-The current `main` chart Secret contains a clearly fake sample value. The security-hardening branch removes it and makes default Secret data empty. Never replace the sample with a real credential in Git; provision sensitive values through an approved secret manager or out-of-band workflow.
+The current `main` chart Secret contains a clearly fake sample value. The [security-hardening branch](https://github.com/Amey78/k8s-gitops-platform/tree/security-hardening) removes it and makes default Secret data empty. Never replace the sample with a real credential in Git; provision sensitive values through an approved secret manager or out-of-band workflow.
 
-The current `main` chart Roles still allow `get`/`list` on ConfigMaps and Secrets. A least-privilege update with empty Role rules is prepared on the `security-hardening` branch. Review and merge it only after confirming that no AWS-connected ArgoCD instance will automatically sync it without approval.
+The current `main` chart Roles still allow `get`/`list` on ConfigMaps and Secrets. A least-privilege update with empty Role rules is prepared on the [security-hardening branch](https://github.com/Amey78/k8s-gitops-platform/tree/security-hardening). Review and merge it only after confirming that no AWS-connected ArgoCD instance will automatically sync it without approval.
 
 ## Local validation
 
