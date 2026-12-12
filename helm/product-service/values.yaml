@@ -25,6 +25,7 @@ config:
 
 secret:
   enabled: true
+  data: {}
 
 ingress:
   enabled: false
