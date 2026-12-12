@@ -1,0 +1,5 @@
+aws_region = "ap-south-1"
+
+# Replace with the public IPv4 CIDR of the administrator running kubectl.
+# Do not use 0.0.0.0/0.
+endpoint_public_access_cidrs = ["203.0.113.10/32"]
