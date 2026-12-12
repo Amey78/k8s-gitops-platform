@@ -4,12 +4,13 @@
 
 - [x] Three service source trees and individual Helm charts.
 - [x] Dev and production values, resource settings and User Service HPA.
-- [x] Kubernetes Deployment, Service, ConfigMap, empty-by-default Secret, Ingress template, probes, rolling-update settings and namespace RBAC.
+- [x] Kubernetes Deployment, Service, ConfigMap, Secret template, Ingress template, probes, rolling-update settings and namespace RBAC.
 - [x] Terraform EKS/VPC/managed worker source and outputs.
 - [x] Ansible roles, AWS Dynamic Inventory and secure runtime Slack handling.
 - [x] ArgoCD project, six Applications and Root Application manifests.
 - [x] Architecture, GitOps, Ansible, Terraform, deployment and monitoring guides.
 - [x] Troubleshooting, viva notes, demo script and this checklist.
+- [ ] Review and merge the `security-hardening` branches for empty-by-default chart Secrets, least-privilege workload Roles and AppProject allowlists. They are intentionally not merged to `main` because a remote ArgoCD sync path cannot be ruled out from this local environment.
 
 ## GitHub repositories
 
@@ -25,7 +26,7 @@
 - [ ] Kind `kubectl get pods` showing ready service pods and HPA metrics.
 - [ ] `/health` and `/metrics` response.
 - [ ] ArgoCD child Application sync and self-heal test.
-- [ ] Prometheus targets UP, dashboards populated, alert delivery verified.
+- [ ] Prometheus targets UP (including worker Node Exporter), dashboards populated, and alert delivery verified.
 - [ ] Controlled rolling-update request test before claiming zero downtime.
 - [ ] Record and review the three-minute walkthrough.
 
