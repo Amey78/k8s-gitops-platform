@@ -1,38 +1,46 @@
 # Platform Architecture
 
-## Intended deployment architecture
+The project is split into three repositories so that application code, deployment configuration and node automation stay separate.
 
 ```mermaid
 flowchart LR
-  Engineer[Developer / reviewer] -->|service and Helm changes| Platform[k8s-gitops-platform]
-  Engineer -->|Application and monitoring changes| Config[k8s-gitops-config]
-  Engineer -->|node automation changes| AnsibleRepo[k8s-ansible-config]
-  Platform -->|publish container images before EKS rollout| Registry[Container registry]
-  Registry -->|image pulls| EKS[EKS worker nodes]
-  Config -->|Root Application watches argocd/| Argo[ArgoCD]
-  Argo -->|syncs chart revisions| Stage[staging namespace]
-  Argo -->|syncs chart revisions| Prod[production namespace]
-  Terraform[Terraform] -->|VPC and EKS| EKS
-  AnsibleRepo -->|AWS EC2 dynamic inventory| Ansible[Ansible controller]
-  Ansible -->|containerd and Node Exporter| EKS
-  Stage -->|/metrics| Prom[Prometheus]
-  Prod -->|/metrics| Prom
-  EKS -->|kube-state-metrics and node metrics| Prom
-  Prom --> Grafana[Grafana dashboards]
-  Prom --> Alerts[AlertManager]
-  Alerts -->|private webhook secret| Slack[Slack channel]
+  Dev[Developer] --> Platform[k8s-gitops-platform]
+  Dev --> GitOps[k8s-gitops-config]
+  Dev --> AnsibleRepo[k8s-ansible-config]
+  Platform --> Registry[Container Registry]
+  Registry --> EKS[EKS Cluster]
+  GitOps --> Argo[ArgoCD]
+  Argo --> Stage[Staging]
+  Argo --> Prod[Production]
+  Terraform[Terraform] --> EKS
+  AnsibleRepo --> Ansible[Ansible]
+  Ansible --> Nodes[Worker Nodes]
+  Nodes --> NodeExp[Node Exporter]
+  Stage --> Prom[Prometheus]
+  Prod --> Prom
+  NodeExp --> Prom
+  Prom --> Grafana[Grafana]
+  Prom --> Alert[AlertManager]
+  Alert --> Slack[Slack]
 ```
 
-## Deployment flow
+## Main components
 
-1. Terraform provisions networking and EKS only after the AWS account owner reviews and approves estimated costs.
-2. EKS managed nodes use Amazon Linux 2023 and receive the Project=Capstone5 and Role=worker instance tags.
-3. Before an EKS workload rollout, publish all three service images to a registry accessible by the worker nodes and set the Helm image.repository values to those registry paths. The current repositories do not create ECR repositories or automate image publishing.
-4. Ansible dynamic inventory discovers only running tagged workers and configures Node Exporter and base host settings.
-5. The GitOps repository's Root Application manages the AppProject and six service Applications.
-6. Each Application deploys a service Helm chart from the platform repository to one namespace/environment.
-7. Monitoring configuration is prepared separately in the GitOps repository; it is not considered deployed until its Helm release, targets and dashboards are verified.
+- **Microservices:** User, Product and Order services expose health, API and metrics endpoints.
+- **Docker:** Each service has its own Dockerfile and image.
+- **Helm:** Three independent charts manage deployments and services. User Service includes CPU/memory autoscaling from 2 to 8 replicas.
+- **Terraform:** Creates the EKS cluster, VPC and managed worker group.
+- **Ansible:** Uses AWS EC2 dynamic inventory to configure worker nodes and Node Exporter. It also renders Prometheus and AlertManager configuration.
+- **ArgoCD:** Watches the GitOps repository and manages six Applications across staging and production.
+- **Monitoring:** Prometheus scrapes service and node metrics. Grafana displays dashboards and AlertManager sends configured alerts to Slack.
 
-## What has been tested
+## Deployment order
 
-Local Kind previously ran all six Helm releases, and live service health, Prometheus exposition and HPA CPU/memory data were observed. On the latest audit, the Kind context remained configured but its local API endpoint was unavailable. AWS, ArgoCD sync, and the full monitoring stack have not been verified as currently running.
+1. Create the EKS infrastructure with Terraform after reviewing the AWS plan and costs.
+2. Publish the service images to a registry that the EKS workers can access.
+3. Configure the worker nodes with Ansible.
+4. Install ArgoCD and apply the Root Application.
+5. ArgoCD deploys the three services to staging and production.
+6. Install the monitoring stack and verify its targets, dashboards and alert route.
+
+The local Kind workflow can be used to build and test the services and charts before an EKS deployment.

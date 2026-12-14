@@ -1,10 +1,6 @@
 # Kubernetes Deployment Guide
 
-This guide deploys the three microservices to a local Kind cluster. It does not create AWS resources.
-
-## Prerequisites
-
-Install and start Docker Desktop, then install kind, kubectl and Helm. Node.js/npm are optional and are used only for lightweight syntax checks. Run PowerShell from the root of the cloned k8s-gitops-platform repository.
+These steps deploy the three services to a local Kind cluster. Run PowerShell from the root of the cloned platform repository.
 
 ## 1. Clone the repository
 
@@ -13,30 +9,38 @@ git clone https://github.com/Amey78/k8s-gitops-platform.git
 cd k8s-gitops-platform
 ```
 
-## 2. Create or start the local cluster
+## 2. Create or start the Kind cluster
 
-The commands create a Kind cluster named capstone5 when one does not exist. If it exists but its Docker node is stopped, it starts the existing node and refreshes kubeconfig:
+Check existing clusters:
 
 ```powershell
-$clusters = kind get clusters
-if ($clusters -notcontains "capstone5") {
-    kind create cluster --name capstone5 --wait 60s
-} else {
-    $running = docker inspect -f '{{.State.Running}}' capstone5-control-plane 2>$null
-    if ($running -ne "true") {
-        docker start capstone5-control-plane
-    }
-    kind export kubeconfig --name capstone5
-}
+kind get clusters
+```
+
+Create the cluster when it does not exist:
+
+```powershell
+kind create cluster --name capstone5 --wait 60s
+```
+
+When the capstone5 cluster already exists but its Docker node is stopped, start it and refresh kubeconfig:
+
+```powershell
+docker start capstone5-control-plane
+kind export kubeconfig --name capstone5
+```
+
+Select the local context and check the node:
+
+```powershell
 kubectl config use-context kind-capstone5
+kubectl config current-context
 kubectl get nodes
 ```
 
-Before continuing, confirm that the current context is kind-capstone5. Do not use an AWS context for this local exercise.
+## 3. Check the service code
 
-## 3. Run lightweight source checks
-
-Each service uses only Node.js built-in modules; no npm install is required:
+The services use built-in Node.js modules, so npm install is not required.
 
 ```powershell
 npm --prefix .\services\user-service test
@@ -44,9 +48,7 @@ npm --prefix .\services\product-service test
 npm --prefix .\services\order-service test
 ```
 
-## 4. Build and load the service images
-
-Build each image from its service directory and load it into the Kind node:
+## 4. Build and load the images
 
 ```powershell
 docker build -t user-service:v1 .\services\user-service
@@ -59,9 +61,11 @@ docker build -t order-service:v1 .\services\order-service
 kind load docker-image order-service:v1 --name capstone5
 ```
 
-The image tags match the Helm values, and IfNotPresent lets Kind use the locally loaded images.
+The image tags match the Helm values files.
 
-## 5. Create namespaces and deploy all six releases
+## 5. Deploy the six Helm releases
+
+Use this manual Helm path when testing Helm directly. When testing ArgoCD, follow the GitOps repository instructions instead and do not install these same releases manually.
 
 ```powershell
 kubectl create namespace staging --dry-run=client -o yaml | kubectl apply -f -
@@ -76,15 +80,18 @@ helm upgrade --install product-service-production .\helm\product-service --names
 helm upgrade --install order-service-production .\helm\order-service --namespace production --values .\helm\order-service\values-prod.yaml --wait
 ```
 
-## 6. Verify deployments and test the APIs
+## 6. Check the deployments
 
 ```powershell
 kubectl get deployments,pods,services,hpa -n staging
 kubectl get deployments,pods,services,hpa -n production
+
 kubectl rollout status deployment/user-service-staging -n staging --timeout=120s
 kubectl rollout status deployment/product-service-staging -n staging --timeout=120s
 kubectl rollout status deployment/order-service-staging -n staging --timeout=120s
 ```
+
+## 7. Test the APIs
 
 Run each port-forward command in a separate PowerShell window:
 
@@ -94,7 +101,7 @@ kubectl port-forward -n staging service/product-service-staging 3012:3002
 kubectl port-forward -n staging service/order-service-staging 3013:3003
 ```
 
-Test each service:
+Test the endpoints:
 
 ```powershell
 curl.exe http://127.0.0.1:3011/health
@@ -110,11 +117,9 @@ curl.exe http://127.0.0.1:3013/orders
 curl.exe http://127.0.0.1:3013/metrics
 ```
 
-## 7. Verify Horizontal Pod Autoscaling
+## 8. Check the HPA
 
-Only User Service has an HPA in this project. It targets 70% CPU and 80% memory, with a minimum of 2 and maximum of 8 replicas. The HPA requires Metrics Server.
-
-For a local Kind lab only, install Metrics Server and allow it to use the Kind kubelet's self-signed certificate:
+User Service HPA targets 70% CPU and 80% memory, with a minimum of 2 and maximum of 8 replicas. Install Metrics Server for local Kind metrics:
 
 ```powershell
 kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
@@ -122,7 +127,7 @@ kubectl patch deployment metrics-server -n kube-system --type=json -p='[{"op":"a
 kubectl rollout status deployment/metrics-server -n kube-system --timeout=120s
 ```
 
-The --kubelet-insecure-tls option is a local Kind testing workaround only. Do not use it for production/EKS. Verify metrics:
+The insecure TLS option is only a local Kind workaround. Do not use it for EKS.
 
 ```powershell
 kubectl top nodes
@@ -130,12 +135,6 @@ kubectl top pods -n staging
 kubectl get hpa user-service-staging -n staging
 ```
 
-Without Metrics Server, the HPA object is still created, but current CPU/memory utilization may show <unknown>. No artificial load is required just to prove the HPA manifest exists.
+## EKS deployment
 
-## ArgoCD
-
-The separate GitOps repository contains the AppProject, six Applications and bootstrap instructions. Use either the manual Helm deployment above or the ArgoCD GitOps path; do not bootstrap ArgoCD against an AWS-connected cluster without the account owner's approval. A Git push may automatically sync to the cluster watched by ArgoCD.
-
-## AWS
-
-This guide does not run Terraform or provision AWS. EKS deployment requires a separate owner-approved security and cost review.
+The local image names must be replaced with registry URIs before EKS deployment. Publish all three images to a registry accessible by the worker nodes, then update image.repository in each chart. Review the Terraform plan and AWS costs before creating infrastructure.
