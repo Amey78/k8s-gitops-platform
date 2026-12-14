@@ -22,11 +22,3 @@ resources:
 config:
   environment: local
   logLevel: info
-
-secret:
-  enabled: true
-
-ingress:
-  enabled: false
-  className: nginx
-  host: ""

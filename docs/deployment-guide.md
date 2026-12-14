@@ -1,65 +1,100 @@
 # Kubernetes Deployment Guide
 
-This guide covers a lightweight local Kind validation. The AWS EKS deployment is a separate, owner-approved operation; it is not executed by these commands.
+This guide deploys the three services to a local Kind cluster. It does not create AWS resources.
 
-## Preconditions
+## Prerequisites
 
-- Docker Desktop is running and has enough memory for Kind and workloads.
-- `kubectl`, `kind` and `helm` are installed.
-- Context is the intended local Kind cluster: `kubectl config current-context`.
-- The existing service images are loaded into the Kind node.
-- Metrics Server is installed if the User Service HPA is expected to report utilization.
+Install and start Docker Desktop, then install `kind`, `kubectl` and Helm. Run PowerShell from the root of the cloned `k8s-gitops-platform` repository.
 
-Never continue if the current context is an AWS cluster you did not intend to deploy to.
+## 1. Create or select the local cluster
 
-## Deploy staging releases
-
-Run in PowerShell from the `k8s-gitops-platform` directory:
+The commands reuse a Kind cluster named `capstone5` when it already exists:
 
 ```powershell
+$clusters = kind get clusters
+if ($clusters -notcontains "capstone5") {
+    kind create cluster --name capstone5 --wait 60s
+}
 kubectl config use-context kind-capstone5
+kubectl get nodes
+```
+
+Check that the current context is `kind-capstone5` before continuing. Do not deploy to an AWS context by mistake.
+
+## 2. Build and load the service images
+
+Build each image from its service directory and load it into the Kind node:
+
+```powershell
+docker build -t user-service:v1 .\services\user-service
+kind load docker-image user-service:v1 --name capstone5
+
+docker build -t product-service:v1 .\services\product-service
+kind load docker-image product-service:v1 --name capstone5
+
+docker build -t order-service:v1 .\services\order-service
+kind load docker-image order-service:v1 --name capstone5
+```
+
+The images use the matching `v1` tags from the Helm values and `IfNotPresent` pull policy.
+
+## 3. Create namespaces and deploy all six releases
+
+```powershell
 kubectl create namespace staging --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace production --dry-run=client -o yaml | kubectl apply -f -
+
 helm upgrade --install user-service-staging .\helm\user-service --namespace staging --values .\helm\user-service\values-dev.yaml --wait
 helm upgrade --install product-service-staging .\helm\product-service --namespace staging --values .\helm\product-service\values-dev.yaml --wait
 helm upgrade --install order-service-staging .\helm\order-service --namespace staging --values .\helm\order-service\values-dev.yaml --wait
+
+helm upgrade --install user-service-production .\helm\user-service --namespace production --values .\helm\user-service\values-prod.yaml --wait
+helm upgrade --install product-service-production .\helm\product-service --namespace production --values .\helm\product-service\values-prod.yaml --wait
+helm upgrade --install order-service-production .\helm\order-service --namespace production --values .\helm\order-service\values-prod.yaml --wait
 ```
 
-For production-value testing, use each chart's `values-prod.yaml` and the `production` namespace. The local demo uses these namespaces only; it is not an AWS production environment.
-
-## Verify resources and application
+## 4. Verify deployments and services
 
 ```powershell
 kubectl get deployments,pods,services,hpa -n staging
 kubectl get deployments,pods,services,hpa -n production
 kubectl rollout status deployment/user-service-staging -n staging --timeout=120s
+kubectl rollout status deployment/product-service-staging -n staging --timeout=120s
+kubectl rollout status deployment/order-service-staging -n staging --timeout=120s
+```
+
+Test the User Service from another PowerShell window:
+
+```powershell
 kubectl port-forward -n staging service/user-service-staging 3011:3001
 ```
 
-In another PowerShell window:
+Then:
 
 ```powershell
 curl.exe http://127.0.0.1:3011/health
+curl.exe http://127.0.0.1:3011/users
 curl.exe http://127.0.0.1:3011/metrics
 ```
 
-Expected: `healthy` JSON, plus `http_requests_total` and `http_errors_total` with Prometheus `HELP`/`TYPE` metadata.
+Repeat port-forwarding on ports 3012 and 3013 for the Product and Order services, using their matching Service names and target ports.
 
-## Scaling and rollout behavior
+## 5. HPA verification
 
-Metrics Server must be healthy before HPA has current values:
+User Service HPA targets 70% CPU and 80% memory, with a minimum of 2 and maximum of 8 replicas. Metrics Server must be installed and healthy before utilization values appear:
 
 ```powershell
+kubectl top nodes
 kubectl top pods -n staging
 kubectl get hpa user-service-staging -n staging
 ```
 
-The User HPA targets CPU and memory and has a range of 2-8 replicas. On a constrained laptop, do not generate heavy load just to force scale-out. A configured rolling-update strategy is not itself proof of zero downtime. Prove service continuity with a controlled request loop while updating an image and observing readiness; record the result before claiming zero downtime.
+Without Metrics Server, the HPA object can exist while its current metrics show `<unknown>`. Do not generate heavy test load on a resource-constrained laptop.
 
-## Ingress, ConfigMap, Secret and RBAC
+## ArgoCD
 
-Ingress is disabled by default; enabling it requires a working Ingress controller and a per-service hostname. ConfigMaps contain non-sensitive environment settings. The Secret objects are empty by default and do not contain real credentials. Chart ServiceAccounts are bound to namespace Roles with no API permissions because the services do not call the Kubernetes API.
+The separate [GitOps repository](https://github.com/Amey78/k8s-gitops-config) contains the AppProject, six Applications and bootstrap instructions. Apply the AppProject and Root Application only to the intended ArgoCD cluster. A Git push can trigger automatic sync, so verify the target context before bootstrapping.
 
-## ArgoCD path
+## AWS
 
-For GitOps, follow the GitOps repository's bootstrap guide. Applying `argocd/root-application.yaml` to an ArgoCD instance creates a continuously watched deployment path. Verify the destination cluster before bootstrapping; never test this against an AWS ArgoCD instance without the AWS owner's approval.
+This guide does not run Terraform or provision AWS. EKS deployment requires a separate owner-approved cost and security review.
