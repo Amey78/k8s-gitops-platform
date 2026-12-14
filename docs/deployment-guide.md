@@ -14,6 +14,12 @@ The commands reuse a Kind cluster named `capstone5` when it already exists:
 $clusters = kind get clusters
 if ($clusters -notcontains "capstone5") {
     kind create cluster --name capstone5 --wait 60s
+} else {
+    $running = docker inspect -f '{{.State.Running}}' capstone5-control-plane 2>$null
+    if ($running -ne "true") {
+        docker start capstone5-control-plane
+    }
+    kind export kubeconfig --name capstone5
 }
 kubectl config use-context kind-capstone5
 kubectl get nodes
