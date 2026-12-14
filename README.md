@@ -79,9 +79,7 @@ See [terraform/README.md](terraform/README.md) for security decisions, state han
 - [Platform architecture](docs/architecture.md)
 - [GitOps workflow](https://github.com/Amey78/k8s-gitops-config/blob/main/docs/gitops-workflow.md)
 - [Monitoring guide](https://github.com/Amey78/k8s-gitops-config/tree/main/monitoring)
-- [Troubleshooting](docs/troubleshooting.md)
 - [Security audit summary](docs/security-audit.md)
-- [Viva preparation](docs/viva-notes.md)
 - [Three-minute demo](docs/demo-script.md)
 
 ## Current validation status
