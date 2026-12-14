@@ -36,9 +36,11 @@ helm lint .\helm\order-service
 helm template user-service-staging .\helm\user-service --namespace staging --values .\helm\user-service\values-dev.yaml
 ```
 
-## Terraform
+## Terraform and EKS
 
 The terraform/ directory defines the VPC, EKS cluster and managed worker node group in ap-south-1. It includes a restricted public API CIDR and requires IMDSv2 for worker nodes. The default endpoint CIDR is a loopback-only placeholder; replace it with the administrator's current public IP before any approved deployment.
+
+The current image repositories (user-service, product-service and order-service) are intended for local Kind image loading. This repository does not create ECR repositories or publish images. Before an EKS workload rollout, publish each image to a registry accessible by the EKS nodes and update the corresponding Helm image.repository values.
 
 Terraform validation does not create AWS resources. Do not run terraform apply without the AWS account owner reviewing the complete plan and recurring costs. EKS control-plane, EC2, NAT Gateway, public IPv4, storage, load balancer and data-transfer charges may apply. See [terraform/README.md](terraform/README.md).
 
